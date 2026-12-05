@@ -91,7 +91,14 @@ function makeInstrument(color){
   const jawMat = new THREE.MeshStandardMaterial({color});
   const j1 = new THREE.Mesh(new THREE.BoxGeometry(0.003,0.002,0.016), jawMat);
   const j2 = j1.clone();
-  tip.add(j1,j2);
+  // tramo distal tipo snake: 3 segmentos encadenados que se curvan repartiendo la rotación de la muñeca
+  const segs=[]; let parent=tip;
+  for(let k=0;k<3;k++){
+    const s=new THREE.Group(); s.position.z = k===0?0:-0.005; parent.add(s);
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(0.0025,0.0025,0.006,10), new THREE.MeshStandardMaterial({color:0xb8c2c4,metalness:0.7,roughness:0.3}));
+    b.rotation.x=Math.PI/2; s.add(b); segs.push(s); parent=s;
+  }
+  parent.add(j1,j2);
   const glow = new THREE.Mesh(new THREE.SphereGeometry(0.006,12,10), new THREE.MeshBasicMaterial({color:0xff6a3d,transparent:true,opacity:0.8}));
   glow.visible=false; tip.add(glow);
   g.add(shaft,tip); scene.add(g);
@@ -100,7 +107,7 @@ function makeInstrument(color){
   // marca blanca en una mordaza para ver el giro (roll)
   const mark = new THREE.Mesh(new THREE.BoxGeometry(0.0035,0.0035,0.004), new THREE.MeshBasicMaterial({color:0xffffff}));
   mark.position.set(0,0.004,-0.004); j1.add(mark);
-  return {shaft,tip,j1,j2,glow,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(),wristDelta:new THREE.Quaternion()};
+  return {shaft,tip,j1,j2,glow,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(),wristDelta:new THREE.Quaternion(),segs};
 }
 const inst = [makeInstrument(0x3fc1b0), makeInstrument(0x6aa8ff)];
 // Puertos de entrada de cada brazo (uniportal: muy juntos en la boca)
@@ -117,7 +124,9 @@ function placeInstrument(it,port){
   it.shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),it.dir);
   it.tip.position.copy(it.pos);
   // muñeca articulada: orientación del eje + rotación relativa de la muñeca del usuario (inclinación y giro)
-  it.tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),it.dir).premultiply(it.wristDelta);
+  it.tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),it.dir);
+  const bend = new THREE.Quaternion().slerpQuaternions(new THREE.Quaternion(), it.wristDelta, 1/3);
+  it.segs.forEach(s=>s.quaternion.copy(bend));
   const a = it.closed ? 0.02 : 0.35;
   it.j1.position.set(0, 0.002+(it.closed?0:0.003),-0.008); it.j1.rotation.x = a;
   it.j2.position.set(0,-0.002-(it.closed?0:0.003),-0.008); it.j2.rotation.x = -a;
@@ -133,7 +142,10 @@ const hands = [0,1].map(i=>{
 });
 // Mapeo mano -> instrumento: escala de movimiento (como "motion scaling" de consola)
 const SCALE = 0.35;
-const handRef = [null,null];   // posición de referencia de la mano al iniciar
+const handRef = [null,null];
+// Posición de reposo fija para ambas manos a la misma altura: así las dos pinzas arrancan igual y el avance hacia adelante profundiza
+const HAND_REST=[new THREE.Vector3(-0.15,1.1,-0.3),new THREE.Vector3(0.15,1.1,-0.3)];
+const TIP_REST=[new THREE.Vector3(-0.03,1.106,-0.394),new THREE.Vector3(0.03,1.106,-0.394)];   // posición de referencia de la mano al iniciar
 const tipRef = [new THREE.Vector3(),new THREE.Vector3()];
 const qRef = [null,null];
 const _q = new THREE.Quaternion();
@@ -182,8 +194,7 @@ renderer.setAnimationLoop(()=>{
     if(th && ix && md){
       tracked++;
       _m.copy(_a).add(_b).add(_c).multiplyScalar(1/3);
-      if(!handRef[idx]){ handRef[idx]=_m.clone(); tipRef[idx].copy(t.pos); }
-      t.pos.copy(tipRef[idx]).addScaledVector(_m.clone().sub(handRef[idx]),SCALE);
+      t.pos.copy(TIP_REST[idx]).addScaledVector(_m.clone().sub(HAND_REST[idx]),SCALE);
       const wj = h.joints && h.joints['wrist'];
       if(wj){
         wj.getWorldQuaternion(_q);
