@@ -22,6 +22,7 @@ kbd{border:1px solid #ffffff44;border-radius:4px;padding:0 4px;font-size:12px}
   <ul>
     <li><b>Manos:</b> cada mano mueve la punta de un instrumento (izq./der.).</li>
     <li><b>Pinza a tres dedos:</b> juntar pulgar + índice + medio cierra la pinza. Cerrada sobre una esfera, la toma.</li>
+    <li><b>Pulgar con meñique:</b> una mano avanza su pinza hacia el tubo; las dos juntas acercan la vista.</li>
     <li><b>Muñeca:</b> girar o inclinar la muñeca articula la pinza (la marca blanca muestra el giro). En PC: A/D y W/S (izq.), flechas (der.).</li>
     <li><b>Pedal (energía):</b> <kbd>Espacio</kbd> en teclado. Con energía activa, tocar una esfera la "coagula" (cambia de color).</li>
   </ul>
@@ -156,6 +157,7 @@ function jointPos(hand,name,out){
   return j.getWorldPosition(out);
 }
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_m=new THREE.Vector3();
+const _d=new THREE.Vector3(); const pinkyOn=[false,false];
 
 let energy=false;
 addEventListener('keydown',e=>{ if(e.code==='Space'){energy=true;e.preventDefault();} });
@@ -179,8 +181,11 @@ function hud(tracked){
     `<div class="muted">Manos detectadas: ${tracked}/2 · Coaguladas: ${targets.filter(t=>t.userData.coag).length}/${targets.length}</div>`;
 }
 
+// Grupo "rig": anatomía e instrumentos juntos, para acercar la vista sin mover las manos
+const rig=new THREE.Group(); scene.add(rig);
+scene.children.filter(c=>c!==rig&&!c.isLight&&!hands.includes(c)&&c!==spot.target).forEach(c=>rig.add(c));
 renderer.setAnimationLoop(()=>{
-  let tracked=0;
+  let tracked=0; pinkyOn[0]=pinkyOn[1]=false;
   const inXR = renderer.xr.isPresenting;
   for(let i=0;i<2;i++){
     const h = hands[i], it = inst[i];
@@ -203,6 +208,7 @@ renderer.setAnimationLoop(()=>{
       }
       // Pinza a tres dedos: pulgar-índice y pulgar-medio cerca (umbral con histéresis)
       const dI=_a.distanceTo(_b), dM=_a.distanceTo(_c);
+      const pk = jointPos(h,'pinky-finger-tip',_d); pinkyOn[idx] = !!pk && _a.distanceTo(_d) < 0.025;
       if(!t.closed && dI<0.022 && dM<0.03) t.closed=true;
       else if(t.closed && (dI>0.035 || dM>0.045)) t.closed=false;
     } else if(!inXR){
@@ -231,6 +237,9 @@ renderer.setAnimationLoop(()=>{
     }
     placeInstrument(it,ports[i]);
   }
+  // pulgar con meñique: avanza la pinza; ambos a la vez: acerca la vista al tubo
+  if(pinkyOn[0]&&pinkyOn[1]) rig.position.z=Math.min(0.3,rig.position.z+0.003);
+  else for(let i=0;i<2;i++) if(pinkyOn[i]) inst[i].pos.addScaledVector(inst[i].dir,0.002);
   hud(tracked);
   renderer.render(scene,camera);
 });
