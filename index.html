@@ -25,6 +25,7 @@ kbd{border:1px solid #ffffff44;border-radius:4px;padding:0 4px;font-size:12px}
     <li><b>Muñeca:</b> girar o inclinar la muñeca articula la pinza (la marca blanca muestra el giro). En PC: A/D y W/S (izq.), flechas (der.).</li>
     <li><b>Pedal (energía):</b> <kbd>Espacio</kbd> en teclado. Con energía activa, tocar una esfera la "coagula" (cambia de color).</li>
   </ul>
+  <div class="muted"><b>Esquema:</b> arriba, base de lengua, valécula y epiglotis; abajo, laringe con las cuerdas vocales al centro. La imagen de referencia está en el fondo del tubo.</div>
   <div class="muted">En el Quest: abrir en el navegador del casco, tocar "ENTER VR" y dejar los mandos para que tome las manos. Supuesto: el pedal de pie no se puede detectar con seguimiento de manos, por eso está en el teclado.</div>
   <div id="state"></div>
 </div>
@@ -67,7 +68,7 @@ const tube = new THREE.Mesh(tubeGeo,tubeMat);
 tube.rotation.x = Math.PI/4; tube.position.set(0,1.0,-0.5); // inclinado 45° hacia el operador: base de lengua arriba, laringe abajo
 scene.add(tube);
 // epiglotis/cuerdas simplificadas al fondo
-const fondo = new THREE.Mesh(new THREE.CircleGeometry(0.06,32), new THREE.MeshStandardMaterial({color:0x7a2f3a}));
+const fondo = new THREE.Mesh(new THREE.CircleGeometry(0.06,32), new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('laringe.jpg')}));
 fondo.rotation.x = -Math.PI/4; fondo.position.set(0,0.841,-0.659); scene.add(fondo);
 // mesa
 const mesa = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.04,0.9), new THREE.MeshStandardMaterial({color:0x2a3b3e}));
