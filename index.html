@@ -1,1 +1,231 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot QX · Consola bimanual</title><style>:root{color-scheme:dark;font:14px system-ui;background:#071115;color:#e7f4f4}*{box-sizing:border-box}body{margin:0;overflow:hidden}canvas{display:block}header{position:absolute;top:18px;left:24px;pointer-events:none}h1{font-size:20px;margin:0}header p{color:#87a4ac;margin:5px 0}.panel{position:absolute;right:18px;top:18px;width:285px;padding:18px;background:#102127ed;border:1px solid #28434a;border-radius:14px;max-height:90vh;overflow:auto}button,select{background:#19343d;color:#e6ffff;border:1px solid #42616b;border-radius:7px;padding:9px;cursor:pointer}button:hover{background:#28515d}label{display:block;margin:12px 0;color:#afc6cb}input{width:100%;accent-color:#4de0ba}button{margin:3px}small{color:#93adb5;line-height:1.5;display:block}#status{line-height:1.7;margin:12px 0;color:#6ee6c5}#error{color:#ffad8c}footer{position:absolute;bottom:18px;left:24px;color:#a3bbc1;max-width:650px;font-size:12px;pointer-events:none}@media(max-width:760px){header{left:12px;top:10px}header p{display:none}.panel{width:225px;top:62px;right:8px;padding:10px}footer{max-width:45%;left:10px}}</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body><header><h1>ROBOT QX <span style="color:#50d9bd">/ consola</span></h1><p>Óptica estereoscópica · práctica bimanual · v2</p></header><aside class="panel"><b>Campo orofaríngeo</b><label>Ejercicio <select id="exercise"><option value="grasp">Toma y transferencia</option><option value="cut">Corte guiado</option><option value="suture">Paso de aguja</option></select></label><label>Escala de movimiento <span id="scaleValue">3:1</span><input id="scale" type="range" min="1" max="5" value="3" step="0.5"></label><label>Filtro de temblor <select id="filter"><option value="0">Sin filtro</option><option value="0.045" selected>Suave · 45 ms</option><option value="0.09">Fuerte · 90 ms</option></select></label><button id="calibrate">Calibrar / recentrar</button><button id="reset">Reiniciar ejercicio</button><button id="record">Iniciar registro</button><button id="export">Descargar JSON</button><button id="stereo">Vista doble: no</button><div id="status">Preparando consola…</div><div id="error"></div><small><b>Casco:</b> abrí ambas manos al iniciar. Pulgar + índice cierran la pinza. Pulgar + medio, con índice abierto, activa embrague: reposicioná la mano y soltá. Mandos: gatillo cierra, botón de agarre embraga. Registro automático al entrar en VR.</small><hr><small><b>PC:</b> 1/2 eligen instrumento. Arrastrá sobre el campo para mover X/Y; rueda para profundidad. Q/E cierran izquierda/derecha. A/D giro axial, W/S flexión, Z/X desviación del seleccionado. C embrague, R calibración.</small><p><small>Modelo y ejercicios esquemáticos. Sin fuerzas ni equivalencia validada con da Vinci. Giro axial libre; flexión y desviación ±80°. Paso de aguja sin nudos ni física del hilo.</small></p></aside><footer>Base de lengua anterior → valécula → epiglotis → entrada laríngea posterior.<br>En monitor la profundidad es monocular; el casco recibe una imagen distinta por ojo.</footer><script type="module" src="./app.js"></script></body></html>
+<title>Práctica TORS VR</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Una sola pantalla: escena 3D a pantalla completa con panel de instrucciones superpuesto. Look único oscuro (quirófano). */
+:root{--bg:#0d1416;--panel:#16232699;--fg:#e4eeee;--muted:#9fb3b4;--accent:#3fc1b0;--energy:#ff6a3d;
+--f-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);overflow:hidden}
+#hud{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));
+max-width:440px;background:var(--panel);backdrop-filter:blur(6px);border:1px solid #ffffff1a;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45}
+#hud h1{font-size:15px;margin:0 0 6px;letter-spacing:.02em}
+#hud ul{margin:4px 0;padding-left:18px}
+#hud .muted{color:var(--muted);font-size:12px}
+#state{margin-top:8px;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid #ffffff33;margin-right:4px}
+.on{background:var(--energy);color:#000;border-color:var(--energy)}
+.grip{background:var(--accent);color:#000;border-color:var(--accent)}
+kbd{border:1px solid #ffffff44;border-radius:4px;padding:0 4px;font-size:12px}
+</style>
+
+<div id="hud">
+  <h1>Práctica de controles · robot transoral</h1>
+  <ul>
+    <li><b>Manos:</b> cada mano mueve la punta de un instrumento (izq./der.).</li>
+    <li><b>Pinza a tres dedos:</b> juntar pulgar + índice + medio cierra la pinza. Cerrada sobre una esfera, la toma.</li>
+    <li><b>Muñeca:</b> girar o inclinar la muñeca articula la pinza (la marca blanca muestra el giro). En PC: A/D y W/S (izq.), flechas (der.).</li>
+    <li><b>Pedal (energía):</b> <kbd>Espacio</kbd> en teclado. Con energía activa, tocar una esfera la "coagula" (cambia de color).</li>
+  </ul>
+  <div class="muted">En el Quest: abrir en el navegador del casco, tocar "ENTER VR" y dejar los mandos para que tome las manos. Supuesto: el pedal de pie no se puede detectar con seguimiento de manos, por eso está en el teclado.</div>
+  <div id="state"></div>
+</div>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer,{optionalFeatures:['hand-tracking','local-floor']}));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1416);
+const camera = new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.01,50);
+camera.position.set(0,1.45,0.45);
+const orbit = new OrbitControls(camera,renderer.domElement);
+orbit.target.set(0,1.15,-0.35); orbit.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x334444,1.2));
+const spot = new THREE.SpotLight(0xffffff,30,4,0.5,0.4); spot.position.set(0,2.2,0.2); spot.target.position.set(0,1.1,-0.4);
+scene.add(spot, spot.target);
+
+// --- Placeholder anatómico: tubo tipo faringe/laringe, horizontal, frente al usuario ---
+const ORIGIN = new THREE.Vector3(0,1.1,-0.25);  // "boca" / puerto transoral
+const tubeGeo = new THREE.CylinderGeometry(0.09,0.06,0.45,40,1,true);
+const tubeMat = new THREE.MeshStandardMaterial({color:0xc56a6a,roughness:0.6,side:THREE.DoubleSide});
+const tube = new THREE.Mesh(tubeGeo,tubeMat);
+tube.position.set(0,1.0,-0.5); // eje vertical: base de lengua arriba, laringe abajo
+scene.add(tube);
+// epiglotis/cuerdas simplificadas al fondo
+const fondo = new THREE.Mesh(new THREE.CircleGeometry(0.06,32), new THREE.MeshStandardMaterial({color:0x7a2f3a}));
+fondo.rotation.x = -Math.PI/2; fondo.position.set(0,0.775,-0.5); scene.add(fondo);
+// mesa
+const mesa = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.04,0.9), new THREE.MeshStandardMaterial({color:0x2a3b3e}));
+mesa.position.set(0,0.7,-0.5); scene.add(mesa);
+
+// --- Objetivos: esferas para tomar y coagular ---
+const targets = [];
+const tPos = [[-0.03,1.15,-0.52],[0.03,1.12,-0.48],[0,1.05,-0.5],[-0.025,1.0,-0.54]];
+for(const p of tPos){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.012,20,16), new THREE.MeshStandardMaterial({color:0xf2d36b}));
+  m.position.set(...p); m.userData = {held:null, coag:false};
+  scene.add(m); targets.push(m);
+}
+
+// --- Instrumentos: eje desde el puerto hasta la punta + mordazas ---
+function makeInstrument(color){
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.003,0.003,1,12), new THREE.MeshStandardMaterial({color:0xb8c2c4,metalness:0.8,roughness:0.3}));
+  const tip = new THREE.Group();
+  const jawMat = new THREE.MeshStandardMaterial({color});
+  const j1 = new THREE.Mesh(new THREE.BoxGeometry(0.003,0.002,0.016), jawMat);
+  const j2 = j1.clone();
+  tip.add(j1,j2);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.006,12,10), new THREE.MeshBasicMaterial({color:0xff6a3d,transparent:true,opacity:0.8}));
+  glow.visible=false; tip.add(glow);
+  g.add(shaft,tip); scene.add(g);
+  const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.0045,12,10), new THREE.MeshStandardMaterial({color:0x56666a,metalness:0.6}));
+  tip.add(wrist);
+  // marca blanca en una mordaza para ver el giro (roll)
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.0035,0.0035,0.004), new THREE.MeshBasicMaterial({color:0xffffff}));
+  mark.position.set(0,0.004,-0.004); j1.add(mark);
+  return {shaft,tip,j1,j2,glow,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(),wristDelta:new THREE.Quaternion()};
+}
+const inst = [makeInstrument(0x3fc1b0), makeInstrument(0x6aa8ff)];
+// Puertos de entrada de cada brazo (uniportal: muy juntos en la boca)
+const ports = [new THREE.Vector3(-0.015,1.4,-0.42), new THREE.Vector3(0.015,1.4,-0.42)];
+// Posiciones de reposo (modo escritorio)
+inst[0].pos.set(-0.03,1.15,-0.5); inst[1].pos.set(0.03,1.15,-0.5);
+
+function placeInstrument(it,port){
+  const d = new THREE.Vector3().subVectors(it.pos,port);
+  const len = Math.max(d.length(),0.01);
+  it.dir.copy(d).normalize();
+  it.shaft.scale.set(1,len,1);
+  it.shaft.position.copy(port).addScaledVector(it.dir,len/2);
+  it.shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),it.dir);
+  it.tip.position.copy(it.pos);
+  // muñeca articulada: orientación del eje + rotación relativa de la muñeca del usuario (inclinación y giro)
+  it.tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),it.dir).premultiply(it.wristDelta);
+  const a = it.closed ? 0.02 : 0.35;
+  it.j1.position.set(0, 0.002+(it.closed?0:0.003),-0.008); it.j1.rotation.x = a;
+  it.j2.position.set(0,-0.002-(it.closed?0:0.003),-0.008); it.j2.rotation.x = -a;
+}
+
+// --- Manos (WebXR hand tracking) ---
+const handFactory = new XRHandModelFactory();
+const hands = [0,1].map(i=>{
+  const h = renderer.xr.getHand(i);
+  h.add(handFactory.createHandModel(h,'spheres'));
+  scene.add(h);
+  return h;
+});
+// Mapeo mano -> instrumento: escala de movimiento (como "motion scaling" de consola)
+const SCALE = 0.35;
+const handRef = [null,null];   // posición de referencia de la mano al iniciar
+const tipRef = [new THREE.Vector3(),new THREE.Vector3()];
+const qRef = [null,null];
+const _q = new THREE.Quaternion();
+
+function jointPos(hand,name,out){
+  const j = hand.joints && hand.joints[name];
+  if(!j || !j.visible && j.position.lengthSq()===0) return null;
+  return j.getWorldPosition(out);
+}
+const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_m=new THREE.Vector3();
+
+let energy=false;
+addEventListener('keydown',e=>{ if(e.code==='Space'){energy=true;e.preventDefault();} });
+addEventListener('keyup',e=>{ if(e.code==='Space'){energy=false;} });
+
+// Escritorio: teclas para probar sin casco (Q/E cierran pinza izq./der.)
+const deskClose=[false,false];
+// Escritorio: A/D giran y W/S inclinan la pinza izquierda; flechas la derecha
+const deskRoll=[0,0], deskRot=[0,0];
+addEventListener('keydown',e=>{ const k=e.code, s=0.15;
+  if(k==='KeyA')deskRoll[0]+=s; if(k==='KeyD')deskRoll[0]-=s; if(k==='KeyW')deskRot[0]+=s; if(k==='KeyS')deskRot[0]-=s;
+  if(k==='ArrowLeft')deskRoll[1]+=s; if(k==='ArrowRight')deskRoll[1]-=s; if(k==='ArrowUp')deskRot[1]+=s; if(k==='ArrowDown')deskRot[1]-=s; });
+addEventListener('keydown',e=>{ if(e.code==='KeyQ')deskClose[0]=true; if(e.code==='KeyE')deskClose[1]=true; });
+addEventListener('keyup',e=>{ if(e.code==='KeyQ')deskClose[0]=false; if(e.code==='KeyE')deskClose[1]=false; });
+
+const stateEl = document.getElementById('state');
+function hud(tracked){
+  stateEl.innerHTML =
+    `<span class="pill ${energy?'on':''}">Pedal energía: ${energy?'ACTIVO':'off'}</span>`+
+    inst.map((it,i)=>`<span class="pill ${it.closed?'grip':''}">${i?'Der':'Izq'}: ${it.closed?'cerrada':'abierta'}${it.held?' · tomando':''}</span>`).join('')+
+    `<div class="muted">Manos detectadas: ${tracked}/2 · Coaguladas: ${targets.filter(t=>t.userData.coag).length}/${targets.length}</div>`;
+}
+
+renderer.setAnimationLoop(()=>{
+  let tracked=0;
+  const inXR = renderer.xr.isPresenting;
+  for(let i=0;i<2;i++){
+    const h = hands[i], it = inst[i];
+    // La mano del índice 0/1 puede ser izq o der según el sistema; usamos handedness si existe
+    const side = h.userData.handedness || (h.inputState && h.inputState.handedness);
+    const idx = side==='right'?1:side==='left'?0:i;
+    const t = inst[idx];
+    const th = inXR && jointPos(h,'thumb-tip',_a);
+    const ix = th && jointPos(h,'index-finger-tip',_b);
+    const md = ix && jointPos(h,'middle-finger-tip',_c);
+    if(th && ix && md){
+      tracked++;
+      _m.copy(_a).add(_b).add(_c).multiplyScalar(1/3);
+      if(!handRef[idx]){ handRef[idx]=_m.clone(); tipRef[idx].copy(t.pos); }
+      t.pos.copy(tipRef[idx]).addScaledVector(_m.clone().sub(handRef[idx]),SCALE);
+      const wj = h.joints && h.joints['wrist'];
+      if(wj){
+        wj.getWorldQuaternion(_q);
+        if(!qRef[idx]) qRef[idx]=_q.clone();
+        t.wristDelta.copy(_q).multiply(qRef[idx].clone().invert());
+      }
+      // Pinza a tres dedos: pulgar-índice y pulgar-medio cerca (umbral con histéresis)
+      const dI=_a.distanceTo(_b), dM=_a.distanceTo(_c);
+      if(!t.closed && dI<0.022 && dM<0.03) t.closed=true;
+      else if(t.closed && (dI>0.035 || dM>0.045)) t.closed=false;
+    } else if(!inXR){
+      t.closed = deskClose[idx];
+    }
+  }
+  if(!inXR){ handRef[0]=handRef[1]=null; qRef[0]=qRef[1]=null;
+    inst[0].wristDelta.setFromEuler(new THREE.Euler(deskRot[0],0,deskRoll[0]));
+    inst[1].wristDelta.setFromEuler(new THREE.Euler(deskRot[1],0,deskRoll[1])); }
+
+  for(let i=0;i<2;i++){
+    const it=inst[i];
+    // tomar / soltar
+    if(it.closed && !it.held){
+      const near = targets.find(o=>!o.userData.held && o.position.distanceTo(it.pos)<0.018);
+      if(near){ it.held=near; near.userData.held=it; }
+    }
+    if(!it.closed && it.held){ it.held.userData.held=null; it.held=null; }
+    if(it.held) it.held.position.copy(it.pos).addScaledVector(it.dir,0.012);
+    // energía: coagula al tocar
+    it.glow.visible = energy;
+    if(energy){
+      for(const o of targets){
+        if(!o.userData.coag && o.position.distanceTo(it.pos)<0.02){ o.userData.coag=true; o.material.color.set(0x5b3a2e); }
+      }
+    }
+    placeInstrument(it,ports[i]);
+  }
+  hud(tracked);
+  renderer.render(scene,camera);
+});
+
+// handedness desde el evento connected
+hands.forEach(h=>h.addEventListener('connected',e=>{ h.userData.handedness=e.data.handedness; }));
+renderer.xr.addEventListener('sessionstart',()=>{ handRef[0]=handRef[1]=null; qRef[0]=qRef[1]=null; });
+
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+</script>
