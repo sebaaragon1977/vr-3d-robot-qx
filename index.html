@@ -2,33 +2,53 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Una sola pantalla: escena 3D a pantalla completa con panel de instrucciones superpuesto. Look único oscuro (quirófano). */
-:root{--bg:#0d1416;--panel:#16232699;--fg:#e4eeee;--muted:#9fb3b4;--accent:#3fc1b0;--energy:#ff6a3d;
+:root{--bg:#0d1416;--panel:#162326cc;--fg:#e4eeee;--muted:#9fb3b4;--accent:#3fc1b0;--energy:#ff6a3d;
 --f-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);overflow:hidden}
 #hud{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));
-max-width:440px;background:var(--panel);backdrop-filter:blur(6px);border:1px solid #ffffff1a;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45}
+max-width:440px;max-height:calc(100% - 90px);overflow:auto;background:var(--panel);backdrop-filter:blur(6px);border:1px solid #ffffff1a;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45}
 #hud h1{font-size:15px;margin:0 0 6px;letter-spacing:.02em}
+#hud h2{font-size:13px;margin:10px 0 4px;color:var(--accent)}
 #hud ul{margin:4px 0;padding-left:18px}
 #hud .muted{color:var(--muted);font-size:12px}
+#hud.min ul,#hud.min .muted,#hud.min h2{display:none}
 #state{margin-top:8px;font-variant-numeric:tabular-nums}
-.pill{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid #ffffff33;margin-right:4px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid #ffffff33;margin:0 4px 4px 0}
 .on{background:var(--energy);color:#000;border-color:var(--energy)}
 .grip{background:var(--accent);color:#000;border-color:var(--accent)}
 kbd{border:1px solid #ffffff44;border-radius:4px;padding:0 4px;font-size:12px}
+#bar{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:max(16px,env(safe-area-inset-left,0px));display:flex;gap:8px;flex-wrap:wrap}
+#bar button{font:inherit;font-size:13px;color:var(--fg);background:var(--panel);border:1px solid #ffffff33;border-radius:8px;padding:7px 12px;cursor:pointer}
+#bar button.act{background:var(--accent);color:#000;border-color:var(--accent)}
+#bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 
 <div id="hud">
   <h1>Práctica de controles · robot transoral</h1>
+  <h2>En el Quest (manos)</h2>
   <ul>
-    <li><b>Manos:</b> cada mano mueve la punta de un instrumento (izq./der.).</li>
-    <li><b>Pinza a tres dedos:</b> juntar pulgar + índice + medio cierra la pinza. Cerrada sobre una esfera, la toma.</li>
-    <li><b>Pulgar con meñique:</b> una mano avanza su pinza hacia el tubo; las dos juntas acercan la vista.</li>
-    <li><b>Muñeca:</b> girar o inclinar la muñeca articula la pinza (la marca blanca muestra el giro). En PC: A/D y W/S (izq.), flechas (der.).</li>
-    <li><b>Pedal (energía):</b> <kbd>Espacio</kbd> en teclado. Con energía activa, tocar una esfera la "coagula" (cambia de color).</li>
+    <li><b>Mover:</b> cada mano mueve su pinza; hacia adelante profundiza.</li>
+    <li><b>Pinza a tres dedos:</b> pulgar + índice + medio cierra la pinza y toma.</li>
+    <li><b>Muñeca:</b> girar o inclinar curva el tramo distal tipo snake.</li>
+    <li><b>Pulgar con meñique:</b> una mano avanza su pinza; las dos acercan la vista.</li>
+    <li><b>Pedal (energía):</b> <kbd>Espacio</kbd>. Supuesto: el pie no se detecta.</li>
   </ul>
-  <div class="muted"><b>Esquema:</b> arriba, base de lengua, valécula y epiglotis; abajo, laringe con las cuerdas vocales al centro. La imagen de referencia está en el fondo del tubo.</div>
-  <div class="muted">En el Quest: abrir en el navegador del casco, tocar "ENTER VR" y dejar los mandos para que tome las manos. Supuesto: el pedal de pie no se puede detectar con seguimiento de manos, por eso está en el teclado.</div>
+  <h2>En la Mac (simulación del visor)</h2>
+  <ul>
+    <li><kbd>V</kbd> o botón "Vista visor": pantalla dividida en dos ojos, como en el casco.</li>
+    <li><b>Mouse:</b> mueve la pinza activa · <b>rueda:</b> profundidad · <b>clic:</b> cierra la pinza.</li>
+    <li><kbd>Tab</kbd> cambia de pinza · <kbd>A</kbd>/<kbd>D</kbd> giran · <kbd>W</kbd>/<kbd>S</kbd> inclinan · <kbd>Z</kbd>/<kbd>X</kbd> acercan o alejan la vista.</li>
+    <li><kbd>1</kbd>–<kbd>4</kbd> eligen el ejercicio · <kbd>R</kbd> lo reinicia · <kbd>H</kbd> oculta esta ayuda.</li>
+  </ul>
+  <div class="muted">Esquema: arriba base de lengua, valécula y epiglotis; abajo laringe. En el casco el estado del ejercicio se ve en el cartel sobre el campo, y al terminar uno pasa solo al siguiente.</div>
   <div id="state"></div>
+</div>
+<div id="bar">
+  <button id="bVisor" type="button">Vista visor (V)</button>
+  <button id="bEx1" type="button">1 · Libre</button>
+  <button id="bEx2" type="button">2 · Toque de objetivos</button>
+  <button id="bEx3" type="button">3 · Transferencia</button>
+  <button id="bEx4" type="button">4 · Coagulación</button>
 </div>
 
 <script type="importmap">
@@ -42,6 +62,7 @@ import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -49,42 +70,43 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.xr.enabled = true;
 document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer,{optionalFeatures:['hand-tracking','local-floor']}));
+const stereo = new StereoEffect(renderer); stereo.setEyeSeparation(0.012); stereo.setSize(innerWidth,innerHeight);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1416);
-const camera = new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.01,50);
-camera.position.set(0,1.3,0.6);
+const camera = new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.005,50);
+const CAM_FREE = {pos:new THREE.Vector3(0,1.3,0.6), target:new THREE.Vector3(0,1.05,-0.45), fov:60};
+// Vista de consola: cámara cefálica mirando por el tubo hacia la laringe
+const CAM_VISOR = {pos:new THREE.Vector3(0,1.24,-0.27), target:new THREE.Vector3(0,0.86,-0.64), fov:55};
+camera.position.copy(CAM_FREE.pos);
 const orbit = new OrbitControls(camera,renderer.domElement);
-orbit.target.set(0,1.05,-0.45); orbit.update();
+orbit.target.copy(CAM_FREE.target); orbit.update();
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x334444,1.2));
 const spot = new THREE.SpotLight(0xffffff,30,4,0.5,0.4); spot.position.set(0,2.2,0.2); spot.target.position.set(0,1.1,-0.4);
 scene.add(spot, spot.target);
+const scopeLight = new THREE.PointLight(0xfff4e8,0.6,0.6); scopeLight.position.set(0,1.2,-0.3); scene.add(scopeLight);
 
-// --- Placeholder anatómico: tubo tipo faringe/laringe, horizontal, frente al usuario ---
-const ORIGIN = new THREE.Vector3(0,1.1,-0.25);  // "boca" / puerto transoral
-const tubeGeo = new THREE.CylinderGeometry(0.09,0.06,0.45,40,1,true);
-const tubeMat = new THREE.MeshStandardMaterial({color:0xc56a6a,roughness:0.6,side:THREE.DoubleSide});
-const tube = new THREE.Mesh(tubeGeo,tubeMat);
-tube.rotation.x = Math.PI/4; tube.position.set(0,1.0,-0.5); // inclinado 45° hacia el operador: base de lengua arriba, laringe abajo
-scene.add(tube);
-// epiglotis/cuerdas simplificadas al fondo
+// Grupo "rig": anatomía, ejercicios e instrumentos juntos, para acercar la vista sin mover las manos
+const rig = new THREE.Group(); scene.add(rig);
+
+// --- Anatomía placeholder: tubo inclinado 45° hacia el operador (base de lengua arriba, laringe abajo) ---
+const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.06,0.45,40,1,true),
+  new THREE.MeshStandardMaterial({color:0xc56a6a,roughness:0.6,side:THREE.DoubleSide}));
+tube.rotation.x = Math.PI/4; tube.position.set(0,1.0,-0.5); rig.add(tube);
 const fondo = new THREE.Mesh(new THREE.CircleGeometry(0.06,32), new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('laringe.jpg')}));
-fondo.rotation.x = -Math.PI/4; fondo.position.set(0,0.841,-0.659); scene.add(fondo);
-// mesa
+fondo.rotation.x = -Math.PI/4; fondo.position.set(0,0.841,-0.659); rig.add(fondo);
 const mesa = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.04,0.9), new THREE.MeshStandardMaterial({color:0x2a3b3e}));
-mesa.position.set(0,0.7,-0.5); scene.add(mesa);
-
-// --- Objetivos: esferas para tomar y coagular ---
-const targets = [];
-const tPos = [[-0.03,1.085,-0.415],[0.03,1.021,-0.479],[0,0.972,-0.528],[-0.025,0.915,-0.585]];
-for(const p of tPos){
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.012,20,16), new THREE.MeshStandardMaterial({color:0xf2d36b}));
-  m.position.set(...p); m.userData = {held:null, coag:false};
-  scene.add(m); targets.push(m);
+mesa.position.set(0,0.7,-0.5); rig.add(mesa);
+rig.updateMatrixWorld(true);
+// punto dentro de la luz del tubo: y de -0.2 (laringe) a 0.2 (base de lengua), ang en radianes, frac del radio
+function lumen(y,ang,frac){
+  const r = (0.06 + (y+0.225)/0.45*0.03)*frac;
+  const p = tube.localToWorld(new THREE.Vector3(Math.cos(ang)*r, y, Math.sin(ang)*r));
+  return rig.worldToLocal(p);
 }
 
-// --- Instrumentos: eje desde el puerto hasta la punta + mordazas ---
+// --- Instrumentos ---
 function makeInstrument(color){
   const g = new THREE.Group();
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.003,0.003,1,12), new THREE.MeshStandardMaterial({color:0xb8c2c4,metalness:0.8,roughness:0.3}));
@@ -102,19 +124,17 @@ function makeInstrument(color){
   parent.add(j1,j2);
   const glow = new THREE.Mesh(new THREE.SphereGeometry(0.006,12,10), new THREE.MeshBasicMaterial({color:0xff6a3d,transparent:true,opacity:0.8}));
   glow.visible=false; tip.add(glow);
-  g.add(shaft,tip); scene.add(g);
-  const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.0045,12,10), new THREE.MeshStandardMaterial({color:0x56666a,metalness:0.6}));
-  tip.add(wrist);
-  // marca blanca en una mordaza para ver el giro (roll)
+  tip.add(new THREE.Mesh(new THREE.SphereGeometry(0.0045,12,10), new THREE.MeshStandardMaterial({color:0x56666a,metalness:0.6})));
   const mark = new THREE.Mesh(new THREE.BoxGeometry(0.0035,0.0035,0.004), new THREE.MeshBasicMaterial({color:0xffffff}));
   mark.position.set(0,0.004,-0.004); j1.add(mark);
-  return {shaft,tip,j1,j2,glow,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(),wristDelta:new THREE.Quaternion(),segs};
+  g.add(shaft,tip); rig.add(g);
+  return {shaft,tip,j1,j2,glow,color,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(0,-0.7,-0.7),wristDelta:new THREE.Quaternion(),segs};
 }
 const inst = [makeInstrument(0x3fc1b0), makeInstrument(0x6aa8ff)];
-// Puertos de entrada de cada brazo (uniportal: muy juntos en la boca)
 const ports = [new THREE.Vector3(-0.015,1.42,-0.25), new THREE.Vector3(0.015,1.42,-0.25)];
-// Posiciones de reposo (modo escritorio)
-inst[0].pos.set(-0.03,1.106,-0.394); inst[1].pos.set(0.03,1.106,-0.394);
+const TIP_REST=[new THREE.Vector3(-0.03,1.106,-0.394),new THREE.Vector3(0.03,1.106,-0.394)];
+const FORWARD = new THREE.Vector3(0,-Math.SQRT1_2,-Math.SQRT1_2); // hacia la laringe, a lo largo del tubo
+inst.forEach((it,i)=>it.pos.copy(TIP_REST[i]));
 
 function placeInstrument(it,port){
   const d = new THREE.Vector3().subVectors(it.pos,port);
@@ -124,7 +144,6 @@ function placeInstrument(it,port){
   it.shaft.position.copy(port).addScaledVector(it.dir,len/2);
   it.shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),it.dir);
   it.tip.position.copy(it.pos);
-  // muñeca articulada: orientación del eje + rotación relativa de la muñeca del usuario (inclinación y giro)
   it.tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),it.dir);
   const bend = new THREE.Quaternion().slerpQuaternions(new THREE.Quaternion(), it.wristDelta, 1/3);
   it.segs.forEach(s=>s.quaternion.copy(bend));
@@ -132,121 +151,230 @@ function placeInstrument(it,port){
   it.j1.position.set(0, 0.002+(it.closed?0:0.003),-0.008); it.j1.rotation.x = a;
   it.j2.position.set(0,-0.002-(it.closed?0:0.003),-0.008); it.j2.rotation.x = -a;
 }
+// punta real de la pinza (extremo de las mordazas), en coordenadas del rig
+function tipPoint(it){ return it.pos.clone().addScaledVector(it.dir,0.014); }
+
+// --- Ejercicios de destreza ---
+const exGroup = new THREE.Group(); rig.add(exGroup);
+let grabbables = [];   // objetos que se pueden tomar
+const mat = c => new THREE.MeshStandardMaterial({color:c,roughness:0.4});
+const now = () => performance.now()/1000;
+const best = {};
+try{ Object.assign(best, JSON.parse(localStorage.getItem('tors-best')||'{}')); }catch(e){}
+function saveBest(){ try{ localStorage.setItem('tors-best',JSON.stringify(best)); }catch(e){} }
+
+const EX = [
+  { id:'libre', name:'Libre',
+    help:'Tomá las esferas con la pinza a tres dedos. Con el pedal, tocalas para coagular.',
+    setup(s){
+      s.items = [lumen(0.15,-1.2,0.5),lumen(0.08,0.4,0.6),lumen(0,2.4,0.5),lumen(-0.08,-0.5,0.4)].map(p=>{
+        const m=new THREE.Mesh(new THREE.SphereGeometry(0.009,20,16),mat(0xf2d36b)); m.position.copy(p); m.userData={coag:false};
+        exGroup.add(m); grabbables.push(m); return m; });
+    },
+    update(s){
+      if(energy) for(const it of inst) for(const o of s.items){
+        if(!o.userData.coag && o.position.distanceTo(tipPoint(it))<0.016){ o.userData.coag=true; o.material.color.set(0x5b3a2e); } }
+      return {progress:`Coaguladas ${s.items.filter(o=>o.userData.coag).length}/${s.items.length}`, done:false};
+    }},
+  { id:'toque', name:'Toque de objetivos',
+    help:'Se enciende un punto por vez. Tocalo con la punta de la pinza de su color: verde la izquierda, azul la derecha.',
+    setup(s){
+      s.seq=[]; for(let k=0;k<10;k++){ const left=k%2===0;
+        s.seq.push({p:lumen(0.17-k*0.036, left? Math.PI*0.9+Math.random()*0.6 : -Math.PI*0.1+Math.random()*0.6, 0.55+Math.random()*0.3), arm:left?0:1}); }
+      s.k=0; s.mark=new THREE.Mesh(new THREE.SphereGeometry(0.006,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));
+      exGroup.add(s.mark); s.t0=null;
+    },
+    update(s){
+      if(s.k>=s.seq.length){ s.mark.visible=false; return {progress:`Terminado en ${s.time.toFixed(1)} s`, done:true, score:s.time}; }
+      const tg=s.seq[s.k]; s.mark.position.copy(tg.p); s.mark.material.color.set(inst[tg.arm].color);
+      s.mark.scale.setScalar(1+0.25*Math.sin(now()*8));
+      if(tipPoint(inst[tg.arm]).distanceTo(tg.p)<0.011){ if(s.t0===null) s.t0=now(); s.k++; if(s.k>=s.seq.length) s.time=now()-s.t0; }
+      return {progress:`Objetivo ${Math.min(s.k+1,s.seq.length)}/${s.seq.length}`+(s.t0!==null?` · ${(now()-s.t0).toFixed(1)} s`:''), done:false};
+    }},
+  { id:'transfer', name:'Transferencia bimanual',
+    help:'Tomá el anillo con la pinza izquierda, pasalo a la derecha en el aire y dejalo en la base azul. Tres veces.',
+    setup(s){
+      s.start=lumen(0.1,Math.PI,0.6); s.goal=lumen(-0.05,0,0.6);
+      const pad=(p,c)=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.002,24),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.6}));
+        m.position.copy(p); m.quaternion.copy(tube.quaternion); exGroup.add(m); };
+      pad(s.start,0x3fc1b0); pad(s.goal,0x6aa8ff);
+      s.ring=new THREE.Mesh(new THREE.TorusGeometry(0.007,0.0022,10,24),mat(0xffb347)); exGroup.add(s.ring); grabbables.push(s.ring);
+      s.n=0; s.passed=false; s.t0=null; s.reset=()=>{ s.ring.position.copy(s.start); s.passed=false; }; s.reset();
+    },
+    update(s){
+      if(s.n>=3) return {progress:`Terminado en ${s.time.toFixed(1)} s`, done:true, score:s.time};
+      const h=s.ring.userData.heldBy;
+      if(h===inst[0] && s.t0===null) s.t0=now();
+      if(h===inst[1] && s.ring.userData.prev===inst[0]) s.passed=true;
+      if(!h && s.passed && s.ring.position.distanceTo(s.goal)<0.016){ s.n++; if(s.n>=3) s.time=now()-s.t0; else s.reset(); }
+      return {progress:`Pasadas ${s.n}/3 · ${s.passed?'ahora a la base azul':h===inst[0]?'pasalo a la derecha':'tomalo con la izquierda'}`+(s.t0!==null?` · ${(now()-s.t0).toFixed(1)} s`:''), done:false};
+    }},
+  { id:'coag', name:'Coagulación de vasos',
+    help:'Tocá cada vaso rojo con cualquier pinza y el pedal apretado. Si das energía lejos de un vaso, suma un error.',
+    setup(s){
+      s.v=[]; for(let k=0;k<6;k++){ const p=lumen(0.16-k*0.06,k*1.1,0.85);
+        const m=new THREE.Mesh(new THREE.SphereGeometry(0.0045,12,10),new THREE.MeshBasicMaterial({color:0xd0142c})); m.position.copy(p); exGroup.add(m); s.v.push(m); }
+      s.done=0; s.err=0; s.t0=null; s.wasOn=false;
+    },
+    update(s){
+      if(s.done>=s.v.length) return {progress:`Terminado en ${s.time.toFixed(1)} s · ${s.err} errores`, done:true, score:s.time+s.err*3};
+      if(energy && !s.wasOn){ // cada pisada del pedal
+        if(s.t0===null) s.t0=now();
+        let hit=false;
+        for(const it of inst) for(const m of s.v){ if(m.visible && tipPoint(it).distanceTo(m.position)<0.012){ m.visible=false; s.done++; hit=true; } }
+        if(!hit) s.err++;
+        if(s.done>=s.v.length) s.time=now()-s.t0;
+      }
+      s.wasOn=energy;
+      return {progress:`Vasos ${s.done}/${s.v.length} · errores ${s.err}`+(s.t0!==null?` · ${(now()-s.t0).toFixed(1)} s`:''), done:false};
+    }},
+];
+let exIdx=0, exState={}, exDoneAt=null, lastInfo={progress:'',done:false};
+function setExercise(i){
+  exIdx=i; exDoneAt=null;
+  inst.forEach(it=>{ it.held=null; });
+  while(exGroup.children.length) exGroup.remove(exGroup.children[0]);
+  grabbables=[]; exState={}; EX[i].setup(exState);
+  document.querySelectorAll('#bar button[id^=bEx]').forEach((b,k)=>b.classList.toggle('act',k===i));
+}
+
+// --- Cartel 3D (se ve dentro del casco) ---
+const cnv=document.createElement('canvas'); cnv.width=1024; cnv.height=256;
+const ctx=cnv.getContext('2d'); const panelTex=new THREE.CanvasTexture(cnv);
+const panel=new THREE.Mesh(new THREE.PlaneGeometry(0.32,0.08),new THREE.MeshBasicMaterial({map:panelTex,transparent:true}));
+panel.position.set(0,1.32,-0.62); panel.rotation.x=-0.25; rig.add(panel);
+let panelText='';
+function drawPanel(title,line1,line2){
+  const t=title+line1+line2; if(t===panelText) return; panelText=t;
+  ctx.clearRect(0,0,1024,256); ctx.fillStyle='rgba(13,20,22,0.85)'; ctx.fillRect(0,0,1024,256);
+  ctx.fillStyle='#3fc1b0'; ctx.font='bold 54px system-ui,sans-serif'; ctx.fillText(title,32,72);
+  ctx.fillStyle='#e4eeee'; ctx.font='42px system-ui,sans-serif'; ctx.fillText(line1,32,142);
+  ctx.fillStyle='#9fb3b4'; ctx.font='34px system-ui,sans-serif'; ctx.fillText(line2,32,206);
+  panelTex.needsUpdate=true;
+}
 
 // --- Manos (WebXR hand tracking) ---
 const handFactory = new XRHandModelFactory();
-const hands = [0,1].map(i=>{
-  const h = renderer.xr.getHand(i);
-  h.add(handFactory.createHandModel(h,'spheres'));
-  scene.add(h);
-  return h;
-});
-// Mapeo mano -> instrumento: escala de movimiento (como "motion scaling" de consola)
-const SCALE = 0.35;
-const handRef = [null,null];
-// Posición de reposo fija para ambas manos a la misma altura: así las dos pinzas arrancan igual y el avance hacia adelante profundiza
+const hands = [0,1].map(i=>{ const h = renderer.xr.getHand(i); h.add(handFactory.createHandModel(h,'spheres')); scene.add(h); return h; });
+hands.forEach(h=>h.addEventListener('connected',e=>{ h.userData.handedness=e.data.handedness; }));
+const SCALE = 0.35;  // escala de movimiento, como en la consola
 const HAND_REST=[new THREE.Vector3(-0.15,1.1,-0.3),new THREE.Vector3(0.15,1.1,-0.3)];
-const TIP_REST=[new THREE.Vector3(-0.03,1.106,-0.394),new THREE.Vector3(0.03,1.106,-0.394)];   // posición de referencia de la mano al iniciar
-const tipRef = [new THREE.Vector3(),new THREE.Vector3()];
-const qRef = [null,null];
-const _q = new THREE.Quaternion();
-
+const qRef=[null,null], depthOff=[0,0];
+const _q=new THREE.Quaternion();
 function jointPos(hand,name,out){
   const j = hand.joints && hand.joints[name];
   if(!j || !j.visible && j.position.lengthSq()===0) return null;
   return j.getWorldPosition(out);
 }
-const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_m=new THREE.Vector3();
-const _d=new THREE.Vector3(); const pinkyOn=[false,false];
+const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_d=new THREE.Vector3(),_m=new THREE.Vector3();
+const pinkyOn=[false,false];
 
-let energy=false;
-addEventListener('keydown',e=>{ if(e.code==='Space'){energy=true;e.preventDefault();} });
-addEventListener('keyup',e=>{ if(e.code==='Space'){energy=false;} });
+// --- Teclado y mouse (Mac) ---
+let energy=false, visor=false, active=0;
+const deskClose=[false,false], deskRoll=[0,0], deskRot=[0,0], deskDepth=[0,0];
+const deskOff=[new THREE.Vector3(),new THREE.Vector3()];
+const hudEl=document.getElementById('hud');
+function setVisor(on){
+  visor=on; orbit.enabled=!on;
+  const c=on?CAM_VISOR:CAM_FREE; camera.position.copy(c.pos); camera.fov=c.fov; camera.updateProjectionMatrix();
+  orbit.target.copy(c.target); camera.lookAt(c.target); if(!on) orbit.update();
+  hudEl.classList.toggle('min',on);
+  document.getElementById('bVisor').classList.toggle('act',on);
+}
+addEventListener('keydown',e=>{
+  const k=e.code, s=0.15;
+  if(k==='Space'){ energy=true; e.preventDefault(); }
+  if(k==='Tab'){ active^=1; e.preventDefault(); }
+  if(k==='KeyV') setVisor(!visor);
+  if(k==='KeyH') hudEl.hidden=!hudEl.hidden;
+  if(k==='KeyR') setExercise(exIdx);
+  if(/^Digit[1-4]$/.test(k)) setExercise(+k.slice(5)-1);
+  if(k==='KeyA') deskRoll[active]+=s; if(k==='KeyD') deskRoll[active]-=s;
+  if(k==='KeyW') deskRot[active]+=s;  if(k==='KeyS') deskRot[active]-=s;
+  if(k==='KeyZ') rig.position.z=Math.min(0.3,rig.position.z+0.01);
+  if(k==='KeyX') rig.position.z=Math.max(0,rig.position.z-0.01);
+  if(k==='KeyQ') deskClose[0]=true; if(k==='KeyE') deskClose[1]=true;
+});
+addEventListener('keyup',e=>{ if(e.code==='Space') energy=false; if(e.code==='KeyQ') deskClose[0]=false; if(e.code==='KeyE') deskClose[1]=false; });
+const cv=renderer.domElement;
+cv.addEventListener('pointermove',e=>{ if(!visor) return;
+  // en vista visor el mouse mueve la pinza activa; cada ojo ocupa media pantalla
+  const half=innerWidth/2, x=(e.clientX%half)/half*2-1, y=e.clientY/innerHeight*2-1;
+  deskOff[active].set(x*0.05, -y*0.05, 0); });
+cv.addEventListener('pointerdown',e=>{ if(visor){ deskClose[active]=true; } });
+addEventListener('pointerup',()=>{ if(visor){ deskClose[active]=false; } });
+cv.addEventListener('wheel',e=>{ if(!visor) return; e.preventDefault();
+  deskDepth[active]=THREE.MathUtils.clamp(deskDepth[active]+Math.sign(e.deltaY)*0.006,-0.03,0.2); },{passive:false});
+document.getElementById('bVisor').onclick=()=>setVisor(!visor);
+[0,1,2,3].forEach(i=>document.getElementById('bEx'+(i+1)).onclick=()=>setExercise(i));
 
-// Escritorio: teclas para probar sin casco (Q/E cierran pinza izq./der.)
-const deskClose=[false,false];
-// Escritorio: A/D giran y W/S inclinan la pinza izquierda; flechas la derecha
-const deskRoll=[0,0], deskRot=[0,0];
-addEventListener('keydown',e=>{ const k=e.code, s=0.15;
-  if(k==='KeyA')deskRoll[0]+=s; if(k==='KeyD')deskRoll[0]-=s; if(k==='KeyW')deskRot[0]+=s; if(k==='KeyS')deskRot[0]-=s;
-  if(k==='ArrowLeft')deskRoll[1]+=s; if(k==='ArrowRight')deskRoll[1]-=s; if(k==='ArrowUp')deskRot[1]+=s; if(k==='ArrowDown')deskRot[1]-=s; });
-addEventListener('keydown',e=>{ if(e.code==='KeyQ')deskClose[0]=true; if(e.code==='KeyE')deskClose[1]=true; });
-addEventListener('keyup',e=>{ if(e.code==='KeyQ')deskClose[0]=false; if(e.code==='KeyE')deskClose[1]=false; });
-
-const stateEl = document.getElementById('state');
+const stateEl=document.getElementById('state');
 function hud(tracked){
   stateEl.innerHTML =
-    `<span class="pill ${energy?'on':''}">Pedal energía: ${energy?'ACTIVO':'off'}</span>`+
-    inst.map((it,i)=>`<span class="pill ${it.closed?'grip':''}">${i?'Der':'Izq'}: ${it.closed?'cerrada':'abierta'}${it.held?' · tomando':''}</span>`).join('')+
-    `<div class="muted">Manos detectadas: ${tracked}/2 · Coaguladas: ${targets.filter(t=>t.userData.coag).length}/${targets.length}</div>`;
+    `<span class="pill" style="border-color:var(--accent)">${EX[exIdx].name}: ${lastInfo.progress}</span><br>`+
+    `<span class="pill ${energy?'on':''}">Pedal: ${energy?'ACTIVO':'off'}</span>`+
+    inst.map((it,i)=>`<span class="pill ${it.closed?'grip':''}">${i?'Der':'Izq'}${!renderer.xr.isPresenting&&active===i?' (activa)':''}: ${it.closed?'cerrada':'abierta'}${it.held?' · tomando':''}</span>`).join('')+
+    `<div class="muted">${EX[exIdx].help}${best[EX[exIdx].id]!=null?` · Mejor: ${best[EX[exIdx].id].toFixed(1)}`:''} · Manos detectadas: ${tracked}/2</div>`;
 }
 
-// Grupo "rig": anatomía e instrumentos juntos, para acercar la vista sin mover las manos
-const rig=new THREE.Group(); scene.add(rig);
-scene.children.filter(c=>c!==rig&&!c.isLight&&!hands.includes(c)&&c!==spot.target).forEach(c=>rig.add(c));
+setExercise(0);
 renderer.setAnimationLoop(()=>{
   let tracked=0; pinkyOn[0]=pinkyOn[1]=false;
   const inXR = renderer.xr.isPresenting;
-  for(let i=0;i<2;i++){
-    const h = hands[i], it = inst[i];
-    // La mano del índice 0/1 puede ser izq o der según el sistema; usamos handedness si existe
-    const side = h.userData.handedness || (h.inputState && h.inputState.handedness);
-    const idx = side==='right'?1:side==='left'?0:i;
-    const t = inst[idx];
-    const th = inXR && jointPos(h,'thumb-tip',_a);
-    const ix = th && jointPos(h,'index-finger-tip',_b);
-    const md = ix && jointPos(h,'middle-finger-tip',_c);
-    if(th && ix && md){
+  if(inXR){
+    for(let i=0;i<2;i++){
+      const h=hands[i], side=h.userData.handedness, idx=side==='right'?1:side==='left'?0:i, t=inst[idx];
+      const th=jointPos(h,'thumb-tip',_a), ix=th&&jointPos(h,'index-finger-tip',_b), md=ix&&jointPos(h,'middle-finger-tip',_c);
+      if(!(th&&ix&&md)) continue;
       tracked++;
       _m.copy(_a).add(_b).add(_c).multiplyScalar(1/3);
-      t.pos.copy(TIP_REST[idx]).addScaledVector(_m.clone().sub(HAND_REST[idx]),SCALE);
-      const wj = h.joints && h.joints['wrist'];
-      if(wj){
-        wj.getWorldQuaternion(_q);
-        if(!qRef[idx]) qRef[idx]=_q.clone();
-        t.wristDelta.copy(_q).multiply(qRef[idx].clone().invert());
-      }
-      // Pinza a tres dedos: pulgar-índice y pulgar-medio cerca (umbral con histéresis)
+      t.pos.copy(TIP_REST[idx]).addScaledVector(_m.sub(HAND_REST[idx]),SCALE).addScaledVector(FORWARD,depthOff[idx]);
+      const wj=h.joints && h.joints['wrist'];
+      if(wj){ wj.getWorldQuaternion(_q); if(!qRef[idx]) qRef[idx]=_q.clone(); t.wristDelta.copy(_q).multiply(qRef[idx].clone().invert()); }
       const dI=_a.distanceTo(_b), dM=_a.distanceTo(_c);
-      const pk = jointPos(h,'pinky-finger-tip',_d); pinkyOn[idx] = !!pk && _a.distanceTo(_d) < 0.025;
+      const pk=jointPos(h,'pinky-finger-tip',_d); pinkyOn[idx]=!!pk && _a.distanceTo(_d)<0.025;
       if(!t.closed && dI<0.022 && dM<0.03) t.closed=true;
       else if(t.closed && (dI>0.035 || dM>0.045)) t.closed=false;
-    } else if(!inXR){
-      t.closed = deskClose[idx];
+    }
+    // pulgar con meñique: una mano avanza su pinza; las dos acercan la vista
+    if(pinkyOn[0]&&pinkyOn[1]) rig.position.z=Math.min(0.3,rig.position.z+0.003);
+    else for(let i=0;i<2;i++) if(pinkyOn[i]) depthOff[i]=Math.min(0.2,depthOff[i]+0.002);
+  } else {
+    for(let i=0;i<2;i++){
+      const t=inst[i];
+      t.pos.copy(TIP_REST[i]).add(deskOff[i]).addScaledVector(FORWARD,deskDepth[i]);
+      t.closed=deskClose[i];
+      t.wristDelta.setFromEuler(new THREE.Euler(deskRot[i],0,deskRoll[i]));
     }
   }
-  if(!inXR){ handRef[0]=handRef[1]=null; qRef[0]=qRef[1]=null;
-    inst[0].wristDelta.setFromEuler(new THREE.Euler(deskRot[0],0,deskRoll[0]));
-    inst[1].wristDelta.setFromEuler(new THREE.Euler(deskRot[1],0,deskRoll[1])); }
 
-  for(let i=0;i<2;i++){
-    const it=inst[i];
-    // tomar / soltar
+  // tomar, pasar de una pinza a la otra y soltar
+  for(const it of inst){
+    const other = it===inst[0]?inst[1]:inst[0];
+    const tp=tipPoint(it);
     if(it.closed && !it.held){
-      const near = targets.find(o=>!o.userData.held && o.position.distanceTo(it.pos)<0.018);
-      if(near){ it.held=near; near.userData.held=it; }
+      const near=grabbables.find(o=>o.userData.heldBy!==it && o.position.distanceTo(tp)<0.015);
+      if(near){ if(near.userData.heldBy===other) other.held=null; near.userData.prev=near.userData.heldBy||null; near.userData.heldBy=it; it.held=near; }
     }
-    if(!it.closed && it.held){ it.held.userData.held=null; it.held=null; }
-    if(it.held) it.held.position.copy(it.pos).addScaledVector(it.dir,0.012);
-    // energía: coagula al tocar
-    it.glow.visible = energy;
-    if(energy){
-      for(const o of targets){
-        if(!o.userData.coag && o.position.distanceTo(it.pos)<0.02){ o.userData.coag=true; o.material.color.set(0x5b3a2e); }
-      }
-    }
-    placeInstrument(it,ports[i]);
+    if(!it.closed && it.held){ it.held.userData.heldBy=null; it.held.userData.prev=it; it.held=null; }
+    it.glow.visible=energy;
+    placeInstrument(it,ports[inst.indexOf(it)]);
+    if(it.held) it.held.position.copy(tipPoint(it));
   }
-  // pulgar con meñique: avanza la pinza; ambos a la vez: acerca la vista al tubo
-  if(pinkyOn[0]&&pinkyOn[1]) rig.position.z=Math.min(0.3,rig.position.z+0.003);
-  else for(let i=0;i<2;i++) if(pinkyOn[i]) inst[i].pos.addScaledVector(inst[i].dir,0.002);
+
+  lastInfo=EX[exIdx].update(exState);
+  if(lastInfo.done && exDoneAt===null){
+    exDoneAt=now();
+    const id=EX[exIdx].id; if(lastInfo.score!=null && (best[id]==null || lastInfo.score<best[id])){ best[id]=lastInfo.score; saveBest(); }
+  }
+  // en el casco no hay botones: al terminar, pasa solo al siguiente ejercicio
+  if(exDoneAt!==null && now()-exDoneAt>4) setExercise((exIdx+1)%EX.length);
+  drawPanel(`${exIdx+1}. ${EX[exIdx].name}`, lastInfo.progress, best[EX[exIdx].id]!=null?`Mejor marca: ${best[EX[exIdx].id].toFixed(1)}`:EX[exIdx].help.split('.')[0]+'.');
   hud(tracked);
-  renderer.render(scene,camera);
+
+  if(visor && !inXR) stereo.render(scene,camera); else renderer.render(scene,camera);
 });
 
-// handedness desde el evento connected
-hands.forEach(h=>h.addEventListener('connected',e=>{ h.userData.handedness=e.data.handedness; }));
-renderer.xr.addEventListener('sessionstart',()=>{ handRef[0]=handRef[1]=null; qRef[0]=qRef[1]=null; });
-
-addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+renderer.xr.addEventListener('sessionstart',()=>{ qRef[0]=qRef[1]=null; depthOff[0]=depthOff[1]=0; });
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); stereo.setSize(innerWidth,innerHeight); });
 </script>
