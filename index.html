@@ -1,4 +1,6 @@
 <title>Práctica TORS VR</title>
+<meta name="claude:search" content="Simulador WebXR para practicar los controles de un robot quirúrgico transoral con seguimiento de manos en un casco de realidad virtual. Dos pinzas articuladas siguen las manos, se cierran con una pinza a tres dedos y hacen ejercicios de destreza en una vía aérea simplificada. En la computadora se puede ver en pantalla dividida, como dentro del visor.">
+
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Una sola pantalla: escena 3D a pantalla completa con panel de instrucciones superpuesto. Look único oscuro (quirófano). */
@@ -63,6 +65,7 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -128,10 +131,26 @@ function makeInstrument(color){
   const mark = new THREE.Mesh(new THREE.BoxGeometry(0.0035,0.0035,0.004), new THREE.MeshBasicMaterial({color:0xffffff}));
   mark.position.set(0,0.004,-0.004); j1.add(mark);
   g.add(shaft,tip); rig.add(g);
-  return {shaft,tip,j1,j2,glow,color,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(0,-0.7,-0.7),wristDelta:new THREE.Quaternion(),segs};
+  return {shaft,tip,j1,j2,glow,color,model:null,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(0,-0.7,-0.7),wristDelta:new THREE.Quaternion(),segs};
 }
 const inst = [makeInstrument(0x3fc1b0), makeInstrument(0x6aa8ff)];
 const ports = [new THREE.Vector3(-0.015,1.42,-0.25), new THREE.Vector3(0.015,1.42,-0.25)];
+// Punta realista generada con Meshy (pinza.glb): reemplaza el dibujo simple de mordazas y muñeca.
+// El modelo mide ~1,9 unidades de largo con las mordazas hacia +Z; se escala a 9 cm de tramo distal.
+const MODEL_S = 0.09/1.9;
+// En claude.ai el modelo está guardado como recurso del artefacto; en GitHub Pages, al lado de la página
+const MODEL_URL = location.hostname.endsWith('github.io') ? 'pinza.glb' : '/_blob/5818656db91cdf0af727233a14dbefea';
+new GLTFLoader().load(MODEL_URL, gltf=>{
+  inst.forEach((it,i)=>{
+    const m = i===0 ? gltf.scene : gltf.scene.clone(true);
+    m.scale.setScalar(MODEL_S); m.rotation.y = Math.PI;      // mordazas hacia -Z (hacia el tejido)
+    m.position.z = 0.041;                                     // punta de las mordazas en el punto de trabajo
+    it.segs[2].add(m); it.model = m;
+    it.j1.visible = it.j2.visible = false;
+    it.segs.forEach(s=>s.children.forEach(c=>{ if(c.isMesh) c.visible=false; }));
+    it.tip.children.forEach(c=>{ if(c.isMesh && c!==it.glow) c.visible=false; });
+  });
+}, undefined, ()=>console.warn('No se pudo cargar pinza.glb; se usa la pinza simple'));
 const TIP_REST=[new THREE.Vector3(-0.03,1.106,-0.394),new THREE.Vector3(0.03,1.106,-0.394)];
 const FORWARD = new THREE.Vector3(0,-Math.SQRT1_2,-Math.SQRT1_2); // hacia la laringe, a lo largo del tubo
 inst.forEach((it,i)=>it.pos.copy(TIP_REST[i]));
@@ -150,6 +169,8 @@ function placeInstrument(it,port){
   const a = it.closed ? 0.02 : 0.35;
   it.j1.position.set(0, 0.002+(it.closed?0:0.003),-0.008); it.j1.rotation.x = a;
   it.j2.position.set(0,-0.002-(it.closed?0:0.003),-0.008); it.j2.rotation.x = -a;
+  // el modelo de Meshy es una sola pieza: al cerrar, se aprietan las mordazas en su eje de apertura
+  if(it.model) it.model.scale.y = MODEL_S*(it.closed?0.55:1);
 }
 // punta real de la pinza (extremo de las mordazas), en coordenadas del rig
 function tipPoint(it){ return it.pos.clone().addScaledVector(it.dir,0.014); }
