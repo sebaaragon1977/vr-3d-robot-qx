@@ -30,7 +30,7 @@ kbd{border:1px solid #ffffff44;border-radius:4px;padding:0 4px;font-size:12px}
   <h2>En el Quest (manos)</h2>
   <ul>
     <li><b>Mover:</b> cada mano mueve su pinza; hacia adelante profundiza.</li>
-    <li><b>Pinza a tres dedos:</b> pulgar + índice + medio cierra la pinza y toma.</li>
+    <li><b>Pinza a tres dedos:</b> cuanto más juntás pulgar, índice y medio, más fuerza. Toma desde 50 %; ideal 50–85 %; desde 90 % aprieta de más y cuenta un error.</li>
     <li><b>Muñeca:</b> girar o inclinar curva el tramo distal tipo snake.</li>
     <li><b>Pulgar con meñique:</b> una mano avanza su pinza; las dos acercan la vista.</li>
     <li><b>Pedal (energía):</b> <kbd>Espacio</kbd>. Supuesto: el pie no se detecta.</li>
@@ -38,7 +38,7 @@ kbd{border:1px solid #ffffff44;border-radius:4px;padding:0 4px;font-size:12px}
   <h2>En la Mac (simulación del visor)</h2>
   <ul>
     <li><kbd>V</kbd> o botón "Vista visor": pantalla dividida en dos ojos, como en el casco.</li>
-    <li><b>Mouse:</b> mueve la pinza activa · <b>rueda:</b> profundidad · <b>clic:</b> cierra la pinza.</li>
+    <li><b>Mouse:</b> mueve la pinza activa · <b>rueda:</b> profundidad · <b>clic sostenido:</b> cierra hasta 75 % de fuerza, con <kbd>Shift</kbd> hasta 100 %.</li>
     <li><kbd>Tab</kbd> cambia de pinza · <kbd>A</kbd>/<kbd>D</kbd> giran · <kbd>W</kbd>/<kbd>S</kbd> inclinan · <kbd>Z</kbd>/<kbd>X</kbd> acercan o alejan la vista.</li>
     <li><kbd>1</kbd>–<kbd>4</kbd> eligen el ejercicio · <kbd>R</kbd> lo reinicia · <kbd>H</kbd> oculta esta ayuda.</li>
   </ul>
@@ -131,7 +131,7 @@ function makeInstrument(color){
   const mark = new THREE.Mesh(new THREE.BoxGeometry(0.0035,0.0035,0.004), new THREE.MeshBasicMaterial({color:0xffffff}));
   mark.position.set(0,0.004,-0.004); j1.add(mark);
   g.add(shaft,tip); rig.add(g);
-  return {shaft,tip,j1,j2,glow,color,model:null,pos:new THREE.Vector3(),closed:false,held:null,dir:new THREE.Vector3(0,-0.7,-0.7),wristDelta:new THREE.Quaternion(),segs};
+  return {shaft,tip,j1,j2,glow,color,model:null,pos:new THREE.Vector3(),closed:false,force:0,squeezeT:0,raw:new THREE.Vector3(),rawQ:new THREE.Quaternion(),held:null,dir:new THREE.Vector3(0,-0.7,-0.7),wristDelta:new THREE.Quaternion(),segs};
 }
 const inst = [makeInstrument(0x3fc1b0), makeInstrument(0x6aa8ff)];
 const ports = [new THREE.Vector3(-0.015,1.42,-0.25), new THREE.Vector3(0.015,1.42,-0.25)];
@@ -166,11 +166,12 @@ function placeInstrument(it,port){
   it.tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),it.dir);
   const bend = new THREE.Quaternion().slerpQuaternions(new THREE.Quaternion(), it.wristDelta, 1/3);
   it.segs.forEach(s=>s.quaternion.copy(bend));
-  const a = it.closed ? 0.02 : 0.35;
-  it.j1.position.set(0, 0.002+(it.closed?0:0.003),-0.008); it.j1.rotation.x = a;
-  it.j2.position.set(0,-0.002-(it.closed?0:0.003),-0.008); it.j2.rotation.x = -a;
+  // la apertura de las mordazas sigue la fuerza de agarre (0 = abierta, 1 = cerrada a fondo)
+  const op = 1-it.force, a = 0.02+0.33*op;
+  it.j1.position.set(0, 0.002+0.003*op,-0.008); it.j1.rotation.x = a;
+  it.j2.position.set(0,-0.002-0.003*op,-0.008); it.j2.rotation.x = -a;
   // el modelo de Meshy es una sola pieza: al cerrar, se aprietan las mordazas en su eje de apertura
-  if(it.model) it.model.scale.y = MODEL_S*(it.closed?0.55:1);
+  if(it.model) it.model.scale.y = MODEL_S*(1-0.45*it.force);
 }
 // punta real de la pinza (extremo de las mordazas), en coordenadas del rig
 function tipPoint(it){ return it.pos.clone().addScaledVector(it.dir,0.014); }
@@ -279,6 +280,17 @@ const handFactory = new XRHandModelFactory();
 const hands = [0,1].map(i=>{ const h = renderer.xr.getHand(i); h.add(handFactory.createHandModel(h,'spheres')); scene.add(h); return h; });
 hands.forEach(h=>h.addEventListener('connected',e=>{ h.userData.handedness=e.data.handedness; }));
 const SCALE = 0.35;  // escala de movimiento, como en la consola
+// Filtro de temblor: suaviza mucho cuando la mano va lenta y poco cuando va rápida (tipo "1€ filter")
+const _prev=[new THREE.Vector3(),new THREE.Vector3()]; let lastT=performance.now();
+function smoothMove(it,i,dt){
+  const speed=it.raw.distanceTo(_prev[i])/Math.max(dt,1e-3); _prev[i].copy(it.raw);
+  const k=THREE.MathUtils.clamp(0.08+speed*2.5,0.08,0.7);       // lento: 8% por cuadro, rápido: hasta 70%
+  if(it.pos.distanceTo(it.raw)>0.0004) it.pos.lerp(it.raw,k);     // zona muerta de 0,4 mm contra el temblor fino
+  it.wristDelta.slerp(it.rawQ,THREE.MathUtils.clamp(k*1.2,0.1,0.8));
+}
+// Fuerza de agarre: rango útil 50–85 %; por encima de 90 % sostenido aprieta de más el tejido
+const GRIP_ON=0.5, GRIP_OFF=0.35, SQUEEZE=0.9;
+let squeezeErr=0;
 const HAND_REST=[new THREE.Vector3(-0.15,1.1,-0.3),new THREE.Vector3(0.15,1.1,-0.3)];
 const qRef=[null,null], depthOff=[0,0];
 const _q=new THREE.Quaternion();
@@ -292,7 +304,7 @@ const pinkyOn=[false,false];
 
 // --- Teclado y mouse (Mac) ---
 let energy=false, visor=false, active=0;
-const deskClose=[false,false], deskRoll=[0,0], deskRot=[0,0], deskDepth=[0,0];
+let deskShift=false; const deskClose=[false,false], deskRoll=[0,0], deskRot=[0,0], deskDepth=[0,0];
 const deskOff=[new THREE.Vector3(),new THREE.Vector3()];
 const hudEl=document.getElementById('hud');
 function setVisor(on){
@@ -305,6 +317,7 @@ function setVisor(on){
 addEventListener('keydown',e=>{
   const k=e.code, s=0.15;
   if(k==='Space'){ energy=true; e.preventDefault(); }
+  if(e.key==='Shift') deskShift=true;
   if(k==='Tab'){ active^=1; e.preventDefault(); }
   if(k==='KeyV') setVisor(!visor);
   if(k==='KeyH') hudEl.hidden=!hudEl.hidden;
@@ -316,7 +329,7 @@ addEventListener('keydown',e=>{
   if(k==='KeyX') rig.position.z=Math.max(0,rig.position.z-0.01);
   if(k==='KeyQ') deskClose[0]=true; if(k==='KeyE') deskClose[1]=true;
 });
-addEventListener('keyup',e=>{ if(e.code==='Space') energy=false; if(e.code==='KeyQ') deskClose[0]=false; if(e.code==='KeyE') deskClose[1]=false; });
+addEventListener('keyup',e=>{ if(e.key==='Shift') deskShift=false; if(e.code==='Space') energy=false; if(e.code==='KeyQ') deskClose[0]=false; if(e.code==='KeyE') deskClose[1]=false; });
 const cv=renderer.domElement;
 cv.addEventListener('pointermove',e=>{ if(!visor) return;
   // en vista visor el mouse mueve la pinza activa; cada ojo ocupa media pantalla
@@ -334,12 +347,14 @@ function hud(tracked){
   stateEl.innerHTML =
     `<span class="pill" style="border-color:var(--accent)">${EX[exIdx].name}: ${lastInfo.progress}</span><br>`+
     `<span class="pill ${energy?'on':''}">Pedal: ${energy?'ACTIVO':'off'}</span>`+
-    inst.map((it,i)=>`<span class="pill ${it.closed?'grip':''}">${i?'Der':'Izq'}${!renderer.xr.isPresenting&&active===i?' (activa)':''}: ${it.closed?'cerrada':'abierta'}${it.held?' · tomando':''}</span>`).join('')+
+    inst.map((it,i)=>`<span class="pill ${it.force>=SQUEEZE?'on':it.closed?'grip':''}">${i?'Der':'Izq'}${!renderer.xr.isPresenting&&active===i?' (activa)':''}: fuerza ${Math.round(it.force*100)}%${it.held?' · tomando':''}</span>`).join('')+
+    `<span class="pill ${squeezeErr?'on':''}">Presión excesiva: ${squeezeErr}</span>`+
     `<div class="muted">${EX[exIdx].help}${best[EX[exIdx].id]!=null?` · Mejor: ${best[EX[exIdx].id].toFixed(1)}`:''} · Manos detectadas: ${tracked}/2</div>`;
 }
 
 setExercise(0);
 renderer.setAnimationLoop(()=>{
+  const tNow=performance.now(), dt=Math.min(0.05,(tNow-lastT)/1000); lastT=tNow;
   let tracked=0; pinkyOn[0]=pinkyOn[1]=false;
   const inXR = renderer.xr.isPresenting;
   if(inXR){
@@ -349,13 +364,14 @@ renderer.setAnimationLoop(()=>{
       if(!(th&&ix&&md)) continue;
       tracked++;
       _m.copy(_a).add(_b).add(_c).multiplyScalar(1/3);
-      t.pos.copy(TIP_REST[idx]).addScaledVector(_m.sub(HAND_REST[idx]),SCALE).addScaledVector(FORWARD,depthOff[idx]);
+      t.raw.copy(TIP_REST[idx]).addScaledVector(_m.sub(HAND_REST[idx]),SCALE).addScaledVector(FORWARD,depthOff[idx]);
       const wj=h.joints && h.joints['wrist'];
-      if(wj){ wj.getWorldQuaternion(_q); if(!qRef[idx]) qRef[idx]=_q.clone(); t.wristDelta.copy(_q).multiply(qRef[idx].clone().invert()); }
+      if(wj){ wj.getWorldQuaternion(_q); if(!qRef[idx]) qRef[idx]=_q.clone(); t.rawQ.copy(_q).multiply(qRef[idx].clone().invert()); }
       const dI=_a.distanceTo(_b), dM=_a.distanceTo(_c);
       const pk=jointPos(h,'pinky-finger-tip',_d); pinkyOn[idx]=!!pk && _a.distanceTo(_d)<0.025;
-      if(!t.closed && dI<0.022 && dM<0.03) t.closed=true;
-      else if(t.closed && (dI>0.035 || dM>0.045)) t.closed=false;
+      // fuerza continua: dedos separados 6 cm = 0 %, pulpejos juntos (1,2 cm) = 100 %
+      const target=THREE.MathUtils.clamp((0.06-(dI+dM)/2)/0.048,0,1);
+      t.force+= (target-t.force)*0.35;
     }
     // pulgar con meñique: una mano avanza su pinza; las dos acercan la vista
     if(pinkyOn[0]&&pinkyOn[1]) rig.position.z=Math.min(0.3,rig.position.z+0.003);
@@ -363,10 +379,20 @@ renderer.setAnimationLoop(()=>{
   } else {
     for(let i=0;i<2;i++){
       const t=inst[i];
-      t.pos.copy(TIP_REST[i]).add(deskOff[i]).addScaledVector(FORWARD,deskDepth[i]);
-      t.closed=deskClose[i];
-      t.wristDelta.setFromEuler(new THREE.Euler(deskRot[i],0,deskRoll[i]));
+      t.raw.copy(TIP_REST[i]).add(deskOff[i]).addScaledVector(FORWARD,deskDepth[i]);
+      // en la Mac: mantener el clic sube la fuerza hasta 75 %; con Shift llega a 100 %
+      const goal=deskClose[i]?(deskShift?1:0.75):0;
+      t.force+= THREE.MathUtils.clamp(goal-t.force,-dt*4,dt*1.6);
+      t.rawQ.setFromEuler(new THREE.Euler(deskRot[i],0,deskRoll[i]));
     }
+  }
+  for(let i=0;i<2;i++){
+    const t=inst[i];
+    smoothMove(t,i,dt);
+    if(!t.closed && t.force>=GRIP_ON) t.closed=true; else if(t.closed && t.force<GRIP_OFF) t.closed=false;
+    // presión excesiva sostenida 0,3 s: cuenta un error y el objeto tomado queda marcado
+    if(t.force>=SQUEEZE){ t.squeezeT+=dt; if(t.squeezeT>0.3 && t.squeezeT-dt<=0.3){ squeezeErr++; if(t.held){ t.held.userData.damaged=true; t.held.material.color.set(0xb02a2a); } } }
+    else t.squeezeT=0;
   }
 
   // tomar, pasar de una pinza a la otra y soltar
@@ -374,13 +400,20 @@ renderer.setAnimationLoop(()=>{
     const other = it===inst[0]?inst[1]:inst[0];
     const tp=tipPoint(it);
     if(it.closed && !it.held){
-      const near=grabbables.find(o=>o.userData.heldBy!==it && o.position.distanceTo(tp)<0.015);
+      const near=grabbables.find(o=>o.userData.heldBy!==it && o.position.distanceTo(tp)<0.011);
       if(near){ if(near.userData.heldBy===other) other.held=null; near.userData.prev=near.userData.heldBy||null; near.userData.heldBy=it; it.held=near; }
     }
     if(!it.closed && it.held){ it.held.userData.heldBy=null; it.held.userData.prev=it; it.held=null; }
     it.glow.visible=energy;
     placeInstrument(it,ports[inst.indexOf(it)]);
-    if(it.held) it.held.position.copy(tipPoint(it));
+    if(it.held){
+      const o=it.held;
+      // con poca fuerza el objeto se resbala y queda atrás; con buena fuerza sigue la pinza
+      o.position.lerp(tipPoint(it), THREE.MathUtils.clamp((it.force-0.35)*2.2,0.08,1));
+      if(o.position.distanceTo(tipPoint(it))>0.012){ o.userData.heldBy=null; o.userData.prev=it; it.held=null; o.scale.set(1,1,1); }
+      else { const sq=1-0.3*it.force; o.scale.set(1+0.15*it.force,sq,1+0.15*it.force); }   // se aplasta según la presión
+    }
+    grabbables.forEach(o=>{ if(!o.userData.heldBy) o.scale.lerp(new THREE.Vector3(1,1,1),0.2); });
   }
 
   lastInfo=EX[exIdx].update(exState);
@@ -390,7 +423,7 @@ renderer.setAnimationLoop(()=>{
   }
   // en el casco no hay botones: al terminar, pasa solo al siguiente ejercicio
   if(exDoneAt!==null && now()-exDoneAt>4) setExercise((exIdx+1)%EX.length);
-  drawPanel(`${exIdx+1}. ${EX[exIdx].name}`, lastInfo.progress, best[EX[exIdx].id]!=null?`Mejor marca: ${best[EX[exIdx].id].toFixed(1)}`:EX[exIdx].help.split('.')[0]+'.');
+  drawPanel(`${exIdx+1}. ${EX[exIdx].name}`, lastInfo.progress, `Fuerza izq ${Math.round(inst[0].force*100)}% · der ${Math.round(inst[1].force*100)}% · presión excesiva ${squeezeErr}`);
   hud(tracked);
 
   if(visor && !inXR) stereo.render(scene,camera); else renderer.render(scene,camera);
